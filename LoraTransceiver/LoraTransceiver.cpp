@@ -101,14 +101,23 @@ String LoRaTransceiver::receivePacket() {
   int packetSize = LoRa.parsePacket();
   if (packetSize) {
     String received = "";
-    byte checksum = 0;
     while (LoRa.available()) {
-      char c = (char)LoRa.read();
-      received += c;
-      checksum ^= c;
+      received += (char)LoRa.read();
     }
-    byte receivedChecksum = received.charAt(received.length() - 1);
+    if (received.length() < 1) {
+      return "";
+    }
+    // The last byte is the sender's checksum. Compute our checksum over the
+    // message only - the previous version XOR'd the checksum byte in too, so
+    // it always came out as 0 and valid packets were wrongly rejected.
+    byte receivedChecksum = (byte)received.charAt(received.length() - 1);
     received = received.substring(0, received.length() - 1);
+
+    byte checksum = 0;
+    for (unsigned int i = 0; i < received.length(); i++) {
+      checksum ^= received.charAt(i);
+    }
+
     if (checksum == receivedChecksum) {
       return received;
     } else {
